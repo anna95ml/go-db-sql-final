@@ -4,8 +4,6 @@ import (
 	"database/sql"
 	"fmt"
 
-	//"time"
-
 	_ "modernc.org/sqlite"
 )
 
@@ -43,8 +41,7 @@ func (s ParcelStore) Get(number int) (Parcel, error) {
 	p := Parcel{}
 	err := row.Scan(&p.Client, &p.Status, &p.Address, &p.CreatedAt)
 	if err != nil {
-		//fmt.Println(err)
-		return p, err
+		return Parcel{}, err
 	}
 	// заполните объект Parcel данными из таблицы
 	return p, nil
@@ -56,7 +53,7 @@ func (s ParcelStore) GetByClient(client int) ([]Parcel, error) {
 	rows, err := s.db.Query("SELECT number,client,status,address,created_at FROM parcel WHERE client=:client",
 		sql.Named("client", client))
 	if err != nil {
-		return []Parcel{}, err
+		return nil, err
 	}
 	defer rows.Close()
 	// заполните срез Parcel данными из таблицы
@@ -66,13 +63,13 @@ func (s ParcelStore) GetByClient(client int) ([]Parcel, error) {
 		parcel := Parcel{}
 		err := rows.Scan(&parcel.Number, &parcel.Client, &parcel.Status, &parcel.Address, &parcel.CreatedAt)
 		if err != nil {
-			return []Parcel{}, err
+			return nil, err
 		}
 		res = append(res, parcel)
 
 	}
 	if err := rows.Err(); err != nil {
-		return []Parcel{}, err
+		return nil, err
 	}
 	return res, nil
 }
@@ -105,7 +102,9 @@ func (s ParcelStore) Delete(number int) error {
 	// реализуйте удаление строки из таблицы parcel
 	// удалять строку можно только если значение статуса registered
 
-	_, err := s.db.Exec("DELETE FROM parcel WHERE number = :number AND status = 'registered'", sql.Named("number", number))
+	_, err := s.db.Exec("DELETE FROM parcel WHERE number = :number AND status=:status",
+		sql.Named("number", number),
+		sql.Named("status", ParcelStatusRegistered))
 	if err != nil {
 		//fmt.Println(err)
 		return err

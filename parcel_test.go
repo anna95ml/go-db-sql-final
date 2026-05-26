@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	//"github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/require"
 )
 
 var (
@@ -33,22 +33,24 @@ func getTestParcel() Parcel {
 func TestAddGetDelete(t *testing.T) {
 	// prepare
 	db, err := sql.Open("sqlite", "tracker.db") // настройте подключение к БД
+	require.NoError(t, err, "не подключена БД")
+
 	store := NewParcelStore(db)
 	parcel := getTestParcel()
 	defer db.Close()
 	// add
 	// добавьте новую посылку в БД, убедитесь в отсутствии ошибки и наличии идентификатора
 	id, err := store.Add(parcel)
-
-	assert.Equal(t, nil, err, "не добавилась посылка")
-	assert.NotEqual(t, nil, id, "отсутствует ид")
+	require.NoError(t, err, "не добавлена послыка")
+	assert.NotZero(t, id, "отсутствует id")
 
 	// get
 	// получите только что добавленную посылку, убедитесь в отсутствии ошибки
 	// проверьте, что значения всех полей в полученном объекте совпадают со значениями полей в переменной parcel
 	get, err := store.Get(id)
 
-	assert.Equal(t, nil, err, "не получена посылка")
+	require.NoError(t, err, "не получена посылка")
+	assert.Equal(t, parcel.Number, get.Number, "передан тестовое время %d, получено время %d", parcel.Number, get.Number)
 	assert.Equal(t, parcel.Address, get.Address, "передан тестовый адрес %d, получен адрес %d", parcel.Address, get.Address)
 	assert.Equal(t, parcel.Client, get.Client, "передан тестовый клиент %q, получен клиент %q", parcel.Client, get.Client)
 	assert.Equal(t, parcel.Status, get.Status, "передан тестовый статус %q, получен статус %q", parcel.Status, get.Status)
@@ -57,11 +59,10 @@ func TestAddGetDelete(t *testing.T) {
 	// delete
 	// удалите добавленную посылку, убедитесь в отсутствии ошибки
 	err = store.Delete(id)
-	assert.Equal(t, nil, err, "не удалена посылка")
+	require.NoError(t, err, "не удалена посылка")
 	// проверьте, что посылку больше нельзя получить из БД
-	get, err = store.Get(id)
-	//fmt.Println("get", get, err)
-	assert.NotEqual(t, nil, err, "не удалена посылка, осталась в бд")
+	_, err = store.Get(id)
+	require.Error(t, err, "не удалена посылка, осталась в бд")
 
 }
 
@@ -69,6 +70,8 @@ func TestAddGetDelete(t *testing.T) {
 func TestSetAddress(t *testing.T) {
 	// prepare
 	db, err := sql.Open("sqlite", "tracker.db") // настройте подключение к БД
+	require.NoError(t, err, "не подключена БД")
+
 	store := NewParcelStore(db)
 	parcel := getTestParcel()
 	defer db.Close()
@@ -76,14 +79,14 @@ func TestSetAddress(t *testing.T) {
 	// добавьте новую посылку в БД, убедитесь в отсутствии ошибки и наличии идентификатора
 	id, err := store.Add(parcel)
 
-	assert.Equal(t, nil, err, "не добавилась посылка")
-	assert.NotEqual(t, nil, id, "отсутствует ид")
+	require.NoError(t, err, "не добавилась посылка")
+	assert.NotZero(t, id, "отсутствует id")
 
 	// set address
 	// обновите адрес, убедитесь в отсутствии ошибки
 	newAddress := "new test address"
 	err = store.SetAddress(id, newAddress)
-	assert.Equal(t, nil, err, "не обновился адрес")
+	require.NoError(t, err, "не обновился адрес")
 	// check
 	// получите добавленную посылку и убедитесь, что адрес обновился
 	get, err := store.Get(id)
@@ -96,6 +99,8 @@ func TestSetAddress(t *testing.T) {
 func TestSetStatus(t *testing.T) {
 	// prepare
 	db, err := sql.Open("sqlite", "tracker.db") // настройте подключение к БД
+	require.NoError(t, err, "не подключена БД")
+
 	store := NewParcelStore(db)
 	parcel := getTestParcel()
 	defer db.Close()
@@ -103,13 +108,13 @@ func TestSetStatus(t *testing.T) {
 	// add
 	// добавьте новую посылку в БД, убедитесь в отсутствии ошибки и наличии идентификатора
 	id, err := store.Add(parcel)
-	assert.Equal(t, nil, err, "не добавилась посылка")
-	assert.NotEqual(t, nil, id, "отсутствует ид")
+	require.NoError(t, err, "не добавилась посылка")
+	assert.NotZero(t, id, "отсутствует id")
 
 	// set status
 	// обновите статус, убедитесь в отсутствии ошибки
 	err = store.SetStatus(id, ParcelStatusSent)
-	assert.Equal(t, nil, err, "не обновился статус")
+	require.NoError(t, err, "не обновился статус")
 	// check
 	// получите добавленную посылку и убедитесь, что статус обновился
 	get, err := store.Get(id)
@@ -122,6 +127,8 @@ func TestSetStatus(t *testing.T) {
 func TestGetByClient(t *testing.T) {
 	// prepare
 	db, err := sql.Open("sqlite", "tracker.db") // настройте подключение к БД
+	require.NoError(t, err, "не подключена БД")
+
 	store := NewParcelStore(db)
 
 	parcels := []Parcel{
@@ -140,8 +147,8 @@ func TestGetByClient(t *testing.T) {
 	// add
 	for i := 0; i < len(parcels); i++ {
 		id, err := store.Add(parcels[i]) // добавьте новую посылку в БД, убедитесь в отсутствии ошибки и наличии идентификатора
-		assert.Equal(t, nil, err, "не добавилась посылка")
-		assert.NotEqual(t, nil, id, "отсутствует ид")
+		require.NoError(t, err, "не добавилась посылка")
+		assert.NotZero(t, id, "отсутствует id")
 		// обновляем идентификатор добавленной у посылки
 		parcels[i].Number = id
 		// сохраняем добавленную посылку в структуру map, чтобы её можно было легко достать по идентификатору посылки
@@ -150,19 +157,14 @@ func TestGetByClient(t *testing.T) {
 	// get by client
 	storedParcels, err := store.GetByClient(client) // получите список посылок по идентификатору клиента, сохранённого в переменной client
 	// убедитесь в отсутствии ошибки
-	assert.Equal(t, nil, err, "не получен список посылок по клиенту")
+	require.NoError(t, err, "не получен список посылок по клиенту")
 	// убедитесь, что количество полученных посылок совпадает с количеством добавленных
-	assert.Equal(t, len(parcels), len(storedParcels), "количество полученных посылок %d не совпадает с количеством добавленных %d", len(storedParcels), len(parcels))
+	assert.Len(t, parcels, len(storedParcels), "количество полученных посылок %d не совпадает с количеством добавленных %d", len(storedParcels), len(parcels))
 	// check
 	for _, par := range storedParcels {
 		// в parcelMap лежат добавленные посылки, ключ - идентификатор посылки, значение - сама посылка
 		// убедитесь, что все посылки из storedParcels есть в parcelMap
 		assert.Equal(t, parcelMap[par.Number], par, "мапа полученных посылок не совпадает с мапой отправленных")
 		// убедитесь, что значения полей полученных посылок заполнены верно
-		assert.Equal(t, parcelMap[par.Number].Client, par.Client, "клиент полученных посылок не совпадает с мапой отправленных")
-		assert.Equal(t, parcelMap[par.Number].Address, par.Address, "адрес полученных посылок не совпадает с мапой отправленных")
-		assert.Equal(t, parcelMap[par.Number].CreatedAt, par.CreatedAt, "дата создания полученных посылок не совпадает с мапой отправленных")
-		assert.Equal(t, parcelMap[par.Number].Number, par.Number, "номер полученных посылок не совпадает с мапой отправленных")
-		assert.Equal(t, parcelMap[par.Number].Status, par.Status, "статус полученных посылок не совпадает с мапой отправленных")
 	}
 }
